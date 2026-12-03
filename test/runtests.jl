@@ -38,3 +38,15 @@ using Random
     @test size(result.qte, 1) == 9 # default quantiles 0.1:0.1:0.9
     @test result.se > 0
 end
+
+@testset "Treatment receipt retains never-treated controls" begin
+    id = repeat(1:12, inner=4)
+    t = repeat(1:4, 12)
+    post = Int.((id .<= 6) .& (t .>= 3))
+    df = DataFrame(id=id,t=t,post=post,y=Float32.(id .+ t .+ post))
+    r = endid(df,:y,:id,:t,:post; num_epochs=3, nboot=3, nsample=10,seed=4)
+    @test isfinite(r.att)
+    df.g = [i <= 4 ? 3 : i <= 8 ? 4 : missing for i in id]
+    s = endid_staggered(df,:y,:id,:t,:g; num_epochs=3,nboot=3,nsample=10,seed=4)
+    @test isfinite(s.se)
+end

@@ -51,6 +51,8 @@ plot(res)
 
 ### Staggered Adoption DiD
 
+The bootstrap resamples units within adoption cohorts, including the never-treated group. Each replicate uses the same copies of a shared control in every eligible comparison. Aggregate inference uses replicates that succeeded in all fitted cohorts.
+
 For panel data where units receive treatment at different times.
 
 ```julia
@@ -91,7 +93,7 @@ Full documentation: **https://xiangao.github.io/Endid.jl/**
 - `y`: Outcome column name.
 - `id`: Unit identifier column.
 - `time`: Time period column.
-- `post`: Binary indicator for treatment (0 for pre, 1 for post).
+- `post`: Treatment receipt (0 or 1). The first receipt sets the common calendar cutoff for every unit. If `post` is already a calendar indicator, supply the treated group in `dvar`.
 - `controls`: List of control variable names (averaged over the pre-treatment period).
 - `nboot`: Number of bootstrap iterations for inference.
 - `rolling`: Panel transformation method ("demean" or "detrend").

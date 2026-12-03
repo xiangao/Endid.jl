@@ -212,7 +212,11 @@ function endid(df, y, id, time, post;
     # 1. Transform panel
     tpost_rows = df[(.!ismissing.(df[!, post])) .& (df[!, post] .== 1), time]
     tpost1 = isempty(tpost_rows) ? nothing : minimum(tpost_rows)
-    tdf = apply_transform(df, y, id, time, post, rolling; tpost1=tpost1)
+    isnothing(tpost1) && throw(ArgumentError("No post-treatment observations"))
+    panel = copy(df)
+    calendar = gensym(:post)
+    panel[!, calendar] = panel[!, time] .>= tpost1
+    tdf = apply_transform(panel, y, id, time, calendar, rolling; tpost1=tpost1)
     
     # 2. Extract cross-section
     cs = filter(row -> row.firstpost, tdf)
@@ -228,15 +232,19 @@ function endid(df, y, id, time, post;
     # Controls
     X_ctrl = nothing
     if !isnothing(controls)
-        pre_df = filter(row -> !ismissing(row[post]) && row[post] == 0, tdf)
+        pre_df = filter(row -> !ismissing(row[calendar]) && !row[calendar], tdf)
         ctrl_cs = combine(groupby(pre_df, id), [c => (x -> mean(skipmissing(x))) => Symbol(string(c, "_pre")) for c in controls])
         cs = leftjoin(cs, ctrl_cs, on=id)
         ctrl_names = [Symbol(string(c, "_pre")) for c in controls]
         cs = dropmissing(cs, ctrl_names)
-        X_ctrl = Matrix{Float32}(cs[:, ctrl_names])
+
     end
     
     cs = dropmissing(cs, :ydot_postavg)
+    if !isnothing(controls)
+        X_ctrl = Matrix{Float32}(cs[:, ctrl_names])
+    end
+    all(d -> d in cs.D_, (0,1)) || throw(ArgumentError("Both treated and control units are required"))
     Y_cs = Float32.(cs.ydot_postavg)
     D_cs = Float32.(cs.D_)
     
@@ -310,6 +318,9 @@ function endid_staggered(df, y, id, time, gvar;
         error("No never-treated units found.")
     end
 
+    groups = [unique(sdf[coalesce.(gvals .== g, false), id]) for g in cohorts]
+    push!(groups, never_treated_units)
+    draws = [vcat((rand(units, length(units)) for units in groups)...) for _ in 1:nboot]
     cohort_results = []
     
     for g in cohorts
@@ -330,7 +341,6 @@ function endid_staggered(df, y, id, time, gvar;
             cs = leftjoin(cs, ctrl_cs, on=id)
             ctrl_names = [Symbol(string(c, "_pre")) for c in controls]
             cs = dropmissing(cs, ctrl_names)
-            X_ctrl_cs = Matrix{Float32}(cs[:, ctrl_names])
         end
         
         cs = dropmissing(cs, :ydot_postavg)
@@ -340,6 +350,9 @@ function endid_staggered(df, y, id, time, gvar;
             continue
         end
         
+        if !isnothing(controls)
+            X_ctrl_cs = Matrix{Float32}(cs[:, ctrl_names])
+        end
         Y_cs = Float32.(cs.ydot_postavg)
         D_cs = Float32.(cs.d_)
         
@@ -353,8 +366,9 @@ function endid_staggered(df, y, id, time, gvar;
         att_boot = zeros(nboot)
         qte_boot = zeros(nboot, length(quantiles))
         
-        for b in 1:nboot
-            idx = rand(1:nrow(cs), nrow(cs))
+        row_for_unit = Dict(unit => i for (i,unit) in enumerate(cs[!, id]))
+        Threads.@threads for b in 1:nboot
+            idx = [row_for_unit[u] for u in draws[b] if haskey(row_for_unit,u)]
             Y_b = Y_cs[idx]
             D_b = D_cs[idx]
             X_ctrl_b = isnothing(X_ctrl_cs) ? nothing : X_ctrl_cs[idx, :]
@@ -371,18 +385,10 @@ function endid_staggered(df, y, id, time, gvar;
             end
         end
         
-        valid = .!isnan.(att_boot)
-        if any(valid)
-            push!(cohort_results, (
-                cohort = g,
-                n_treated = length(treated_units),
-                att_boot = att_boot[valid],
-                qte_boot = qte_boot[valid, :],
-                model = res_g.model
-            ))
-        end
+        push!(cohort_results, (cohort=g, n_treated=length(treated_units),
+                               att_boot=att_boot, qte_boot=qte_boot, model=res_g.model))
     end
-    
+
     if isempty(cohort_results)
         error("No cohorts could be estimated.")
     end
@@ -390,15 +396,13 @@ function endid_staggered(df, y, id, time, gvar;
     n_treated_total = sum([cr.n_treated for cr in cohort_results])
     weights = [cr.n_treated / n_treated_total for cr in cohort_results]
     
-    B = minimum([length(cr.att_boot) for cr in cohort_results])
-    att_boot_pooled = zeros(B)
-    qte_boot_pooled = zeros(B, length(quantiles))
-    
-    for i in 1:length(cohort_results)
-        att_boot_pooled .+= weights[i] .* cohort_results[i].att_boot[1:B]
-        qte_boot_pooled .+= weights[i] .* cohort_results[i].qte_boot[1:B, :]
-    end
-    
+    att_boot_pooled = sum(w .* cr.att_boot for (w,cr) in zip(weights,cohort_results))
+    qte_boot_pooled = sum(w .* cr.qte_boot for (w,cr) in zip(weights,cohort_results))
+    valid = isfinite.(att_boot_pooled) .& vec(all(isfinite, qte_boot_pooled; dims=2))
+    any(valid) || error("No joint bootstrap replicate succeeded in every fitted cohort")
+    att_boot_pooled = att_boot_pooled[valid]
+    qte_boot_pooled = qte_boot_pooled[valid, :]
+
     att_final = mean(att_boot_pooled)
     se_overall = std(att_boot_pooled)
     ci_overall = (quantile(att_boot_pooled, 0.025), quantile(att_boot_pooled, 0.975))
