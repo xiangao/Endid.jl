@@ -21,5 +21,8 @@ jobs:
         with:
           version: ${{ matrix.version }}
       - uses: julia-actions/cache@v2
+      - name: Resolve unregistered dependency on Julia 1.10
+        if: matrix.version == '1.10'
+        run: julia --project=. -e 'using Pkg; Pkg.add(PackageSpec(url="https://github.com/xiangao/Engression.jl", rev="55345626b2b1b1a95e2203c5fc33b04f0ee8804f"))'
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1

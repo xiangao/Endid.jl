@@ -2,7 +2,7 @@
 
 julia_version = "1.12.5"
 manifest_format = "2.0"
-project_hash = "c2d6f070eaa73caa800ffba7ba215d76b47dc4a5"
+project_hash = "9cf427a8223155c97fbd250d7f9daa7e5dcbae2b"
 
 [[deps.ADTypes]]
 git-tree-sha1 = "d9aaef7c63466eee4de23b4d9dad03629df54bea"
@@ -385,7 +385,9 @@ version = "0.1.0"
 
 [[deps.Engression]]
 deps = ["CUDA", "Distributions", "Flux", "LinearAlgebra", "Optimisers", "ProgressMeter", "Random", "Statistics", "Test"]
-path = "../Engression.jl"
+git-tree-sha1 = "f1b5a139a5d7ed117eff8601abcda31ec006e9c5"
+repo-rev = "55345626b2b1b1a95e2203c5fc33b04f0ee8804f"
+repo-url = "https://github.com/xiangao/Engression.jl"
 uuid = "781222b0-60b5-4b05-939b-4536f4ca7777"
 version = "0.1.0"
 
