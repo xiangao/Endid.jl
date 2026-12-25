@@ -146,9 +146,9 @@ end
 """
     fit_engression_cs(Y, D, X_ctrl; kwargs...)
 
-Internal helper to fit engression on cross-section and return predictions.
-Calculates ATT by averaging unit-level counterfactual differences.
-Calculates QTE by comparing quantiles of pooled counterfactual samples.
+We fit engression on the cross section and return the predictions. For the ATT we take the
+difference for each unit and average. For a QTE we pool the counterfactual draws first and
+then take the difference between the two quantiles.
 """
 function fit_engression_cs(Y, D, X_ctrl;
                            quantiles=0.1:0.1:0.9, num_epochs=1000, lr=0.001,

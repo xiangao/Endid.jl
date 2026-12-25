@@ -7,9 +7,9 @@ differences using `Engression.jl`. The design follows Lee and Wooldridge
 (2025): transform the panel using pre-treatment outcomes, then compare treated
 and control units in the transformed cross section.
 
-The usual DiD output is an ATT. Here the fitted counterfactual distribution can
-also be used for quantile treatment effects. This is useful when the treatment
-changes the spread or the tails of the outcome distribution, not only its mean.
+Suppose we get an ATT of zero. Could the effect at the 90th percentile be positive? With DiD
+we usually compare means. Here we also estimate the counterfactual distribution. We can
+compare quantiles and see what happened in the tails or to the spread.
 
 ## Installation
 
@@ -51,9 +51,12 @@ plot(res)
 
 ### Staggered Adoption DiD
 
-The bootstrap resamples units within adoption cohorts, including the never-treated group. Each replicate uses the same copies of a shared control in every eligible comparison. Aggregate inference uses replicates that succeeded in all fitted cohorts.
+Suppose counties A and B start treatment in different years. We use county C as a control
+for both. If we draw C twice for A in a bootstrap sample, how many times should we use it
+for B? Twice. We draw units within each cohort including the never treated. For the
+aggregate we use a draw only if we got estimates for all the cohorts.
 
-For panel data where units receive treatment at different times.
+Now suppose that in our panel some units start treatment earlier than others.
 
 ```julia
 using Endid

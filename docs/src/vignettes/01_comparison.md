@@ -4,7 +4,7 @@
 CurrentModule = Endid
 ```
 
-This example illustrates a location-scale treatment effect, where the policy changes both the mean and dispersion of the outcome.
+In this example we change both the mean and the dispersion of the outcome when we treat a unit. We have a location-scale effect.
 
 ## Setup
 
